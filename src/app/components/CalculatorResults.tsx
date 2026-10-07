@@ -4,6 +4,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { CalculationResult } from '@/lib/calculations';
+import { Scale } from 'lucide-react';
 
 interface CalculatorResultsProps {
   results: CalculationResult | null;
@@ -15,7 +16,7 @@ export default function CalculatorResults({
   formatCurrency,
 }: CalculatorResultsProps) {
   const { t } = useLanguage();
-  const [resultTab, setResultTab] = useState<'summary' | 'reclass' | 'taxes'>('summary');
+  const [resultTab, setResultTab] = useState<'summary' | 'reclass' | 'taxes' | 'reform'>('summary');
 
   if (!results) {
     return null;
@@ -41,7 +42,7 @@ export default function CalculatorResults({
       <div className="bg-slate-50 dark:bg-slate-900/60 px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/60 flex items-center justify-between">
         <span className="font-bold text-sm text-slate-700 dark:text-slate-300">{t('estimated_amounts')}</span>
         <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/40 dark:border-indigo-900/40">
-          PROT_V1.1
+          PROT_V1.2
         </span>
       </div>
 
@@ -116,6 +117,13 @@ export default function CalculatorResults({
           className={tabBtnClass(resultTab === 'taxes')}
         >
           {t('tab_taxes')}
+        </button>
+        <button
+          onClick={() => setResultTab('reform')}
+          className={`${tabBtnClass(resultTab === 'reform')} relative`}
+        >
+          {t('tab_reform')}
+          <span className="absolute top-1 right-1.5 h-1.5 w-1.5 rounded-full bg-amber-500" />
         </button>
       </div>
 
@@ -375,6 +383,134 @@ export default function CalculatorResults({
               </div>
 
             </div>
+          </div>
+        )}
+
+        {/* REFORM TAB PANEL (PLF/PLFSS 2027 scenario: single 1 PASS cap) */}
+        {resultTab === 'reform' && (
+          <div className="flex flex-col gap-4 animate-fade-in text-sm font-medium text-slate-600 dark:text-slate-400">
+
+            {/* Bill header */}
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/20 border border-amber-200/60 dark:border-amber-900/30 flex flex-col gap-2">
+              <div className="flex items-center gap-2">
+                <Scale className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                <span className="font-extrabold text-xs text-amber-800 dark:text-amber-300 uppercase tracking-wider">
+                  {t('reform_title')}
+                </span>
+                <span className="ml-auto text-[9px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/30 whitespace-nowrap">
+                  {t('reform_badge')}
+                </span>
+              </div>
+              <p className="text-[11px] leading-relaxed text-amber-800/80 dark:text-amber-200/70">
+                {t('reform_desc')}
+              </p>
+              <p className="text-[10px] leading-relaxed text-amber-700/70 dark:text-amber-300/60 font-semibold">
+                {t('reform_applicability')} {t('reform_estimate_warning')}
+              </p>
+            </div>
+
+            {/* Exemption split */}
+            <div className="flex flex-col gap-2.5">
+              <span className="font-bold text-xs text-slate-400 uppercase tracking-wider">
+                {t('reform_pass_cap')}: <span className="font-mono">{formatCurrency(results.reform.passValue)}</span>
+              </span>
+
+              <div className="flex justify-between text-xs">
+                <span>{t('reform_exempt_part')}</span>
+                <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
+                  {formatCurrency(results.reform.exemptAmount)}
+                </span>
+              </div>
+
+              <div className="flex justify-between text-xs">
+                <span className="font-semibold text-slate-700 dark:text-slate-300">{t('reform_taxable_part')}</span>
+                <span className="font-bold text-red-500 font-mono">
+                  {formatCurrency(results.reform.taxableSupra)}
+                </span>
+              </div>
+              {results.reform.taxableLegal > 0 && (
+                <div className="flex justify-between text-[11px] pl-3.5 border-l border-slate-200 dark:border-slate-800">
+                  <span>{t('reform_taxable_legal')}</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono">
+                    {formatCurrency(results.reform.taxableLegal)}
+                  </span>
+                </div>
+              )}
+              {results.reform.taxableExtra > 0 && (
+                <div className="flex justify-between text-[11px] pl-3.5 border-l border-slate-200 dark:border-slate-800">
+                  <span>{t('reform_taxable_extra')}</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono">
+                    {formatCurrency(results.reform.taxableExtra)}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* Deductions */}
+            <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <span className="font-bold text-xs text-slate-400 uppercase tracking-wider mb-1">
+                {t('social_charges_and_csg')} + {t('income_tax_ir')}
+              </span>
+
+              <div className="flex justify-between text-xs">
+                <span>{t('reform_charges')}</span>
+                <span className="font-bold text-red-500 font-mono">
+                  -{formatCurrency(results.reform.socialCharges)}
+                </span>
+              </div>
+
+              <div className="flex justify-between text-xs">
+                <span>{t('reform_ir')}</span>
+                <span className="font-bold text-red-500 font-mono">
+                  -{formatCurrency(results.reform.incomeTax)}
+                </span>
+              </div>
+
+              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 font-semibold pt-1">
+                {t('reform_quotient_note')}
+              </p>
+            </div>
+
+            {/* Comparison */}
+            <div className="flex flex-col gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex justify-between items-baseline">
+                <span className="font-semibold text-xs">{t('reform_current')}</span>
+                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 font-mono">
+                  {formatCurrency(results.reform.currentNetNet)}
+                </span>
+              </div>
+              <div className="flex justify-between items-baseline">
+                <span className="font-bold text-xs text-amber-700 dark:text-amber-400">{t('reform_net_net')}</span>
+                <span className="font-extrabold text-base text-amber-600 dark:text-amber-400 font-mono">
+                  {formatCurrency(results.reform.netNet)}
+                </span>
+              </div>
+
+              {results.reform.delta < -0.01 ? (
+                <div className="mt-1 p-3 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 flex justify-between items-center">
+                  <span className="text-xs font-bold text-red-800 dark:text-red-300 uppercase tracking-wider">
+                    {t('reform_delta_loss')}
+                  </span>
+                  <span className="font-extrabold text-base text-red-600 dark:text-red-400 font-mono">
+                    -{formatCurrency(Math.abs(results.reform.delta))}
+                  </span>
+                </div>
+              ) : results.reform.delta > 0.01 ? (
+                <div className="mt-1 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex justify-between items-center">
+                  <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
+                    {t('reform_delta_gain')}
+                  </span>
+                  <span className="font-extrabold text-base text-emerald-600 dark:text-emerald-400 font-mono">
+                    +{formatCurrency(results.reform.delta)}
+                  </span>
+                </div>
+              ) : (
+                <span className="mt-1 text-[11px] font-bold text-slate-500 text-center">
+                  {t('reform_no_change')}
+                </span>
+              )}
+            </div>
+
           </div>
         )}
 

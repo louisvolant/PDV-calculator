@@ -20,6 +20,7 @@ It has been styled following modern frontend conventions, matching clean aesthet
 - **🌓 Light & Dark Theme Toggles**: Responsive theme-matching with seamless transitions.
 - **🗓️ Reclassification Leave Simulation**: Interactive slider to adjust active leave duration, showing automatic calculations of caps, capitalized allowances, and charges.
 - **📉 Social Charges & Taxation Details**: Detailed breakdown of CSG/CRDS, pension contributions, and income tax estimations.
+- **🏛️ 2027 Reform Scenario (PLF/PLFSS)**: A dedicated results tab simulates the budget bill under discussion in Parliament, which would lower the social and fiscal exemption cap on severance indemnities from 2 PASS to a single 1 PASS (≈ €48,060 in 2026). Any portion above the cap — including the legal or conventional share — would then be subject to standard social contributions and income tax. The tab shows the exempt/taxable split, estimated charges and income tax, and the net-net impact compared with the current regime. If voted as-is, it would apply to terminations effective from January 1, 2027; the final text may still change.
 
 ---
 
@@ -122,6 +123,9 @@ This project is configured with TypeScript checks and ESLint:
 ```bash
 # Run linting
 npm run lint
+
+# Run tests
+npm test
 
 # Run type check
 npx tsc --noEmit

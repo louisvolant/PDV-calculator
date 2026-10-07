@@ -41,6 +41,36 @@ export interface ReclassificationResult {
   detail: string;
 }
 
+// Plafond d'exonération unique prévu par le PLF/PLFSS : 1 PASS (valeur 2026)
+export const PASS_2026 = 48060;
+// Taux de charges "droit commun" salariales appliqué à la part taxable (aligné sur le taux préavis du repo)
+export const REFORM_EMPLOYEE_CHARGE_RATE = 23;
+
+export interface ReformResult {
+  /** Valeur du PASS utilisée (défaut : 48 060 €, valorisation 2026) */
+  passValue: number;
+  /** Part des indemnités totale exonérée (≤ 1 PASS) */
+  exemptAmount: number;
+  /** Part des indemnités au-delà de 1 PASS (taxable IR + cotisations) */
+  taxableSupra: number;
+  /** Fraction taxable provenant de l'indemnité légale/conventionnelle */
+  taxableLegal: number;
+  /** Fraction taxable provenant de l'indemnité extra-légale */
+  taxableExtra: number;
+  /** Charges sociales estimées (droit commun) sur la part taxable */
+  socialCharges: number;
+  /** Net après charges, avant IR */
+  netBeforeIr: number;
+  /** IR sur la part taxable */
+  incomeTax: number;
+  /** Net net régime réforme (indemnités seules) */
+  netNet: number;
+  /** Net net régime actuel (indemnités seules) pour comparaison */
+  currentNetNet: number;
+  /** Impact : netNet réforme − netNet actuel (négatif = perte) */
+  delta: number;
+}
+
 export interface CalculationResult {
   refMonthly: number;
   baseMonthly: number;
@@ -83,6 +113,7 @@ export interface CalculationResult {
   leaveNonEffectuesBrut: number;
   leaveNonEffectuesNet: number;
   leaveNonEffectuesNetNet: number;
+  reform: ReformResult;
 }
 
 export function getMultiplierBySeniority(totalYears: number): number {
@@ -308,6 +339,56 @@ export function computeReclassification(
   };
 }
 
+export interface ReformScenarioParams {
+  totalIndemnitesBrut: number;
+  legalIndemnityBrut: number;
+  chargeRate: number;
+  passValue: number;
+  currentIndemnitesNetNet: number;
+  incomeTaxRate: number;
+}
+
+export function computeReformScenario(
+  totalIndemnitesBrut: number,
+  legalIndemnityBrut: number,
+  chargeRate: number,
+  passValue: number,
+  currentIndemnitesNetNet: number,
+  incomeTaxRate: number
+): ReformResult {
+  // Part exonérée : plafonnée à 1 PASS (social + fiscal, art. 80 duodecies réécrit)
+  const exemptAmount = Math.min(totalIndemnitesBrut, passValue);
+  const taxableSupra = Math.max(totalIndemnitesBrut - passValue, 0);
+
+  // Répartition de la part taxable : la franchise couvre d'abord l'indemnité légale/conventionnelle
+  const taxableLegal = Math.min(legalIndemnityBrut, taxableSupra);
+  const taxableExtra = Math.max(taxableSupra - taxableLegal, 0);
+
+  // Cotisations sociales de droit commun (taux plein) sur la part taxable
+  const socialCharges = taxableSupra * (chargeRate / 100);
+  const netBeforeIr = taxableSupra - socialCharges;
+
+  // IR au barème progressif (taux saisi par l'utilisateur, appliqué comme sur un salaire)
+  const incomeTax = netBeforeIr * (incomeTaxRate / 100);
+
+  const netNet = exemptAmount + netBeforeIr - incomeTax;
+  const delta = netNet - currentIndemnitesNetNet;
+
+  return {
+    passValue,
+    exemptAmount,
+    taxableSupra,
+    taxableLegal,
+    taxableExtra,
+    socialCharges,
+    netBeforeIr,
+    incomeTax,
+    netNet,
+    currentNetNet: currentIndemnitesNetNet,
+    delta,
+  };
+}
+
 export function runCalculation(params: {
   annualGross: number;
   seniorityYears: number;
@@ -470,6 +551,20 @@ export function runCalculation(params: {
   const totalIndemnitesNet = legalNet + extraNet;
   const totalIndemnitesNetNet = legalNetNet + extraNetNet;
 
+  // --- SCÉNARIO RÉFORME PLF/PLFSS (plafond d'exonération ramené à 1 PASS unique) ---
+  // Principe : sociale et fiscalement, toute fraction des indemnités (légale,
+  // conventionnelle ou extra-légale) au-delà de 1 PASS devient soumise aux
+  // cotisations sociales de droit commun ET à l'IR (art. 80 duodecies réécrit).
+  // Le pré-avis, le congé de reclassement et les primes restent traités comme aujourd'hui.
+  const reform = computeReformScenario(
+    totalIndemnitesBrut,
+    legal.amount,
+    REFORM_EMPLOYEE_CHARGE_RATE,
+    PASS_2026,
+    totalIndemnitesNetNet,
+    incomeTaxRate
+  );
+
   const chargesDeducted = totalBrut - totalNet;
   const incomeTaxDeducted = totalNet - totalNetNet;
   const taxableAmount = preavisNet + leaveNet + primesNet;
@@ -538,5 +633,6 @@ export function runCalculation(params: {
     leaveNonEffectuesBrut,
     leaveNonEffectuesNet,
     leaveNonEffectuesNetNet,
+    reform,
   };
 }
