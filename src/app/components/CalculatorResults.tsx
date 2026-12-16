@@ -4,7 +4,7 @@
 import React, { useState } from 'react';
 import { useLanguage } from '@/context/LanguageContext';
 import { CalculationResult } from '@/lib/calculations';
-import { Scale } from 'lucide-react';
+import { Scale, AlertTriangle } from 'lucide-react';
 
 interface CalculatorResultsProps {
   results: CalculationResult | null;
@@ -35,15 +35,36 @@ export default function CalculatorResults({
   const valClass = "font-bold text-slate-950 dark:text-slate-50 font-mono";
   const descClass = "text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed pl-3.5 border-l border-slate-200 dark:border-slate-800 mt-1";
 
+  const comp = results.reform.comparison;
+  const activeBreakdown =
+    comp.activeRegime === 'new_2027' ? comp.newRegime : comp.oldRegime;
+
+  const formatCapLabel = (capPass: number | null, capAmount: number | null, isExcluded: boolean) => {
+    if (isExcluded) return t('excluded_1st_euro');
+    if (capPass === null || capAmount === null) return t('unlimited');
+    return `${capPass} PASS (${formatCurrency(capAmount)})`;
+  };
+
   return (
     <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 backdrop-blur shadow-xl overflow-hidden flex flex-col animate-slide-up">
       
       {/* Widget Header */}
-      <div className="bg-slate-50 dark:bg-slate-900/60 px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/60 flex items-center justify-between">
+      <div className="bg-slate-50 dark:bg-slate-900/60 px-5 py-4 border-b border-slate-200/80 dark:border-slate-800/60 flex items-center justify-between gap-2">
         <span className="font-bold text-sm text-slate-700 dark:text-slate-300">{t('estimated_amounts')}</span>
-        <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border border-indigo-200/40 dark:border-indigo-900/40">
-          PROT_V1.2
-        </span>
+        <div className="flex items-center gap-1.5">
+          <span
+            className={`text-[10px] px-2 py-0.5 rounded-full font-bold border ${
+              comp.activeRegime === 'new_2027'
+                ? 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-300/60 dark:border-amber-700/50'
+                : 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 border-indigo-200/40 dark:border-indigo-900/40'
+            }`}
+          >
+            {comp.activeRegime === 'new_2027' ? t('hero_regime_new') : t('hero_regime_old')}
+          </span>
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+            {comp.year}
+          </span>
+        </div>
       </div>
 
       {/* Hero numbers */}
@@ -76,7 +97,7 @@ export default function CalculatorResults({
               {formatCurrency(results.totalIndemnitesNet)}
             </span>
             <span className="text-[10px] font-bold text-slate-500">
-              {t('csg_deducted', formatCurrency(Math.max(results.legalExtraAdjusted - results.legal.amount, 0) * 0.097))}
+              {t('charges_label', formatCurrency(activeBreakdown.totalSocialDeductions))}
             </span>
           </div>
         </div>
@@ -91,7 +112,9 @@ export default function CalculatorResults({
               {formatCurrency(results.totalIndemnitesNetNet)}
             </span>
             <span className="text-[10px] font-bold text-slate-500">
-              {t('exempt_tax')}
+              {activeBreakdown.estimatedIrOnExcess > 0
+                ? t('taxable_ir_active', formatCurrency(activeBreakdown.estimatedIrOnExcess))
+                : t('exempt_tax_active')}
             </span>
           </div>
         </div>
@@ -386,7 +409,7 @@ export default function CalculatorResults({
           </div>
         )}
 
-        {/* REFORM TAB PANEL (PLF/PLFSS 2027 scenario: single 1 PASS cap) */}
+        {/* REFORM TAB PANEL (PLFSS 2027 art. 6 & PLF 2027 art. 2 comparison) */}
         {resultTab === 'reform' && (
           <div className="flex flex-col gap-4 animate-fade-in text-sm font-medium text-slate-600 dark:text-slate-400">
 
@@ -404,90 +427,136 @@ export default function CalculatorResults({
               <p className="text-[11px] leading-relaxed text-amber-800/80 dark:text-amber-200/70">
                 {t('reform_desc')}
               </p>
-              <p className="text-[10px] leading-relaxed text-amber-700/70 dark:text-amber-300/60 font-semibold">
-                {t('reform_applicability')} {t('reform_estimate_warning')}
+              <p className="text-[10px] leading-relaxed text-amber-700/80 dark:text-amber-300/70 font-semibold">
+                {t('reform_estimate_warning')}
               </p>
             </div>
 
-            {/* Exemption split */}
-            <div className="flex flex-col gap-2.5">
-              <span className="font-bold text-xs text-slate-400 uppercase tracking-wider">
-                {t('reform_pass_cap')}: <span className="font-mono">{formatCurrency(results.reform.passValue)}</span>
+            {/* Exclusion threshold alert (> 10 PASS or > 5 PASS) */}
+            {comp.newRegime.isExcludedAboveThreshold && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-200 dark:border-red-900/40 flex items-start gap-2 text-[11px] text-red-700 dark:text-red-300 font-semibold">
+                <AlertTriangle className="w-4 h-4 text-red-500 flex-shrink-0 mt-0.5" />
+                <span>
+                  {t(
+                    'exclusion_alert',
+                    comp.newRegime.exclusionThresholdPass,
+                    formatCurrency(comp.newRegime.exclusionThresholdPass * comp.passValue)
+                  )}
+                </span>
+              </div>
+            )}
+
+            {/* 1 PASS -> 2 PASS transition band highlight */}
+            {comp.band1To2PassAmount > 0 && (
+              <div className="p-3 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/20 border border-indigo-200/60 dark:border-indigo-900/30 flex flex-col gap-1">
+                <span className="text-[11px] font-extrabold text-indigo-800 dark:text-indigo-300 uppercase tracking-wider">
+                  {t('impasse_title')}
+                </span>
+                <p className="text-[11px] text-indigo-700/90 dark:text-indigo-300/80">
+                  {t(
+                    'impasse_desc',
+                    formatCurrency(comp.band1To2PassAmount),
+                    formatCurrency(comp.band1To2PassExtraCost)
+                  )}
+                </p>
+              </div>
+            )}
+
+            {/* Comparative Table: Old Regime vs New Regime (1 PASS) */}
+            <div className="flex flex-col gap-2">
+              <span className="font-bold text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                {t('comp_table_title')} ({comp.year} · 1 PASS = {formatCurrency(comp.passValue)})
               </span>
-
-              <div className="flex justify-between text-xs">
-                <span>{t('reform_exempt_part')}</span>
-                <span className="font-bold text-emerald-600 dark:text-emerald-400 font-mono">
-                  {formatCurrency(results.reform.exemptAmount)}
-                </span>
+              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+                <table className="w-full text-left border-collapse text-[11px]">
+                  <thead>
+                    <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800">
+                      <th className="py-2 px-2.5 font-bold text-slate-500 dark:text-slate-400">{t('comp_col_metric')}</th>
+                      <th className="py-2 px-2.5 font-bold text-indigo-600 dark:text-indigo-400 text-right">{t('comp_col_old')}</th>
+                      <th className="py-2 px-2.5 font-bold text-amber-600 dark:text-amber-400 text-right">{t('comp_col_new')}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                    <tr>
+                      <td className="py-2 px-2.5 font-semibold text-slate-700 dark:text-slate-300">{t('comp_row_gross')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(comp.oldRegime.grossAmount)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(comp.newRegime.grossAmount)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_social_cap')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCapLabel(comp.oldRegime.socialCapPass, comp.oldRegime.socialCapAmount, comp.oldRegime.isExcludedAboveThreshold)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCapLabel(comp.newRegime.socialCapPass, comp.newRegime.socialCapAmount, comp.newRegime.isExcludedAboveThreshold)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_exempt_social')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{formatCurrency(comp.oldRegime.exemptSocialAmount)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-emerald-600 dark:text-emerald-400">{formatCurrency(comp.newRegime.exemptSocialAmount)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_subject_social')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCurrency(comp.oldRegime.subjectToSocialAmount)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500 font-semibold">{formatCurrency(comp.newRegime.subjectToSocialAmount)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_social_contrib')} ({comp.socialContribRate}%)</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.oldRegime.socialContributions)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.newRegime.socialContributions)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">
+                        <div>{t('comp_row_csg_crds')}</div>
+                        {comp.newRegime.csgCrdsTotal > 0 && (
+                          <div className="text-[9px] text-slate-400">
+                            {t(
+                              'reform_csg_split',
+                              formatCurrency(comp.newRegime.csgDeductible),
+                              formatCurrency(comp.newRegime.csgCrdsNonDeductible)
+                            )}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.oldRegime.csgCrdsTotal)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.newRegime.csgCrdsTotal)}</td>
+                    </tr>
+                    <tr className="bg-slate-50/60 dark:bg-slate-900/30">
+                      <td className="py-2 px-2.5 font-bold text-slate-800 dark:text-slate-200">{t('comp_row_net_before_ir')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(comp.oldRegime.netBeforeIr)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono font-bold text-slate-900 dark:text-slate-100">{formatCurrency(comp.newRegime.netBeforeIr)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_fiscal_cap')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCapLabel(comp.oldRegime.fiscalCapPass, comp.oldRegime.fiscalCapAmount, false)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCapLabel(comp.newRegime.fiscalCapPass, comp.newRegime.fiscalCapAmount, false)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_taxable_ir')}</td>
+                      <td className="py-2 px-2.5 text-right font-mono">{formatCurrency(comp.oldRegime.taxableIrAmount)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500 font-semibold">{formatCurrency(comp.newRegime.taxableIrAmount)}</td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 px-2.5">{t('comp_row_ir_est')} ({comp.tmiRate}%)</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.oldRegime.estimatedIrOnExcess)}</td>
+                      <td className="py-2 px-2.5 text-right font-mono text-red-500">-{formatCurrency(comp.newRegime.estimatedIrOnExcess)}</td>
+                    </tr>
+                    <tr className="bg-slate-50 dark:bg-slate-900/60">
+                      <td className="py-2.5 px-2.5 font-extrabold text-slate-900 dark:text-slate-100">{t('comp_row_net_after_ir')}</td>
+                      <td className="py-2.5 px-2.5 text-right font-mono font-extrabold text-indigo-600 dark:text-indigo-400">{formatCurrency(comp.oldRegime.netAfterIr)}</td>
+                      <td className="py-2.5 px-2.5 text-right font-mono font-extrabold text-amber-600 dark:text-amber-400">{formatCurrency(comp.newRegime.netAfterIr)}</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-
-              <div className="flex justify-between text-xs">
-                <span className="font-semibold text-slate-700 dark:text-slate-300">{t('reform_taxable_part')}</span>
-                <span className="font-bold text-red-500 font-mono">
-                  {formatCurrency(results.reform.taxableSupra)}
-                </span>
-              </div>
-              {results.reform.taxableLegal > 0 && (
-                <div className="flex justify-between text-[11px] pl-3.5 border-l border-slate-200 dark:border-slate-800">
-                  <span>{t('reform_taxable_legal')}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono">
-                    {formatCurrency(results.reform.taxableLegal)}
-                  </span>
-                </div>
-              )}
-              {results.reform.taxableExtra > 0 && (
-                <div className="flex justify-between text-[11px] pl-3.5 border-l border-slate-200 dark:border-slate-800">
-                  <span>{t('reform_taxable_extra')}</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300 font-mono">
-                    {formatCurrency(results.reform.taxableExtra)}
-                  </span>
-                </div>
-              )}
             </div>
 
-            {/* Deductions */}
-            <div className="flex flex-col gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
-              <span className="font-bold text-xs text-slate-400 uppercase tracking-wider mb-1">
-                {t('social_charges_and_csg')} + {t('income_tax_ir')}
-              </span>
+            {/* Quotient & Progressive Scale Note */}
+            <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 font-semibold">
+              {t('reform_quotient_note')}
+            </p>
 
-              <div className="flex justify-between text-xs">
-                <span>{t('reform_charges')}</span>
-                <span className="font-bold text-red-500 font-mono">
-                  -{formatCurrency(results.reform.socialCharges)}
-                </span>
-              </div>
-
-              <div className="flex justify-between text-xs">
-                <span>{t('reform_ir')}</span>
-                <span className="font-bold text-red-500 font-mono">
-                  -{formatCurrency(results.reform.incomeTax)}
-                </span>
-              </div>
-
-              <p className="text-[10px] leading-relaxed text-slate-500 dark:text-slate-400 font-semibold pt-1">
-                {t('reform_quotient_note')}
-              </p>
-            </div>
-
-            {/* Comparison */}
-            <div className="flex flex-col gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-800">
-              <div className="flex justify-between items-baseline">
-                <span className="font-semibold text-xs">{t('reform_current')}</span>
-                <span className="font-bold text-sm text-slate-800 dark:text-slate-200 font-mono">
-                  {formatCurrency(results.reform.currentNetNet)}
-                </span>
-              </div>
-              <div className="flex justify-between items-baseline">
-                <span className="font-bold text-xs text-amber-700 dark:text-amber-400">{t('reform_net_net')}</span>
-                <span className="font-extrabold text-base text-amber-600 dark:text-amber-400 font-mono">
-                  {formatCurrency(results.reform.netNet)}
-                </span>
-              </div>
-
+            {/* Impact Summary Banner */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
               {results.reform.delta < -0.01 ? (
-                <div className="mt-1 p-3 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 flex justify-between items-center">
+                <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/20 border border-red-100 dark:border-red-900/30 flex justify-between items-center">
                   <span className="text-xs font-bold text-red-800 dark:text-red-300 uppercase tracking-wider">
                     {t('reform_delta_loss')}
                   </span>
@@ -496,7 +565,7 @@ export default function CalculatorResults({
                   </span>
                 </div>
               ) : results.reform.delta > 0.01 ? (
-                <div className="mt-1 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex justify-between items-center">
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-100 dark:border-emerald-900/30 flex justify-between items-center">
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300 uppercase tracking-wider">
                     {t('reform_delta_gain')}
                   </span>
@@ -505,7 +574,7 @@ export default function CalculatorResults({
                   </span>
                 </div>
               ) : (
-                <span className="mt-1 text-[11px] font-bold text-slate-500 text-center">
+                <span className="text-[11px] font-bold text-slate-500 text-center">
                   {t('reform_no_change')}
                 </span>
               )}

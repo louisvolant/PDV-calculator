@@ -12,7 +12,9 @@ import {
   Calendar,
   Award,
   HelpCircle,
+  Landmark,
 } from 'lucide-react';
+import { LawRegime, ReferenceYear, TerminationType } from '@/lib/calculations';
 
 interface CalculatorFormProps {
   annualGross: number;
@@ -98,6 +100,20 @@ interface CalculatorFormProps {
   businessCreationBonus: number;
   setBusinessCreationBonus: (val: number) => void;
 
+  // Legal Regime & 2027 Reform (PLFSS 2027 art. 6 & PLF 2027 art. 2)
+  referenceYear: ReferenceYear;
+  setReferenceYear: (val: ReferenceYear) => void;
+  activeRegime: LawRegime;
+  setActiveRegime: (val: LawRegime) => void;
+  terminationType: TerminationType;
+  setTerminationType: (val: TerminationType) => void;
+  tmiRate: number;
+  setTmiRate: (val: number) => void;
+  socialContribRate: number;
+  setSocialContribRate: (val: number) => void;
+  manualIndemnityGross: number;
+  setManualIndemnityGross: (val: number) => void;
+
   // Suggested values
   autoFloor: number;
   autoMultiplier: number;
@@ -173,12 +189,24 @@ export default function CalculatorForm({
   setBusinessCreationBonusEnabled,
   businessCreationBonus,
   setBusinessCreationBonus,
+  referenceYear,
+  setReferenceYear,
+  activeRegime,
+  setActiveRegime,
+  terminationType,
+  setTerminationType,
+  tmiRate,
+  setTmiRate,
+  socialContribRate,
+  setSocialContribRate,
+  manualIndemnityGross,
+  setManualIndemnityGross,
   autoFloor,
   autoMultiplier,
   formatCurrency,
 }: CalculatorFormProps) {
   const { t } = useLanguage();
-  const [openSection, setOpenSection] = useState<string | null>('base');
+  const [openSection, setOpenSection] = useState<string | null>('regime');
 
   const toggleSection = (section: string) => {
     setOpenSection(openSection === section ? null : section);
@@ -189,8 +217,193 @@ export default function CalculatorForm({
 
   return (
     <div className="flex flex-col gap-4">
+
+      {/* 0. SECTION: LEGAL REGIME & 2027 REFORM (PLFSS/PLF) */}
+      <div className="rounded-2xl border border-amber-200/80 dark:border-amber-500/30 bg-white dark:bg-slate-900/40 backdrop-blur shadow-sm overflow-hidden">
+        <button
+          onClick={() => toggleSection('regime')}
+          className="w-full flex items-center justify-between p-5 font-bold text-left hover:bg-slate-50 dark:hover:bg-slate-800/20 transition-colors focus:outline-none"
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 dark:text-amber-400">
+              <Landmark className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{t('section_regime')}</h2>
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                  49.3
+                </span>
+              </div>
+              <p className="text-xs font-medium text-slate-400 dark:text-slate-500">{t('section_regime_desc')}</p>
+            </div>
+          </div>
+          {openSection === 'regime' ? <ChevronUp className="w-5 h-5 text-slate-400" /> : <ChevronDown className="w-5 h-5 text-slate-400" />}
+        </button>
+
+        {openSection === 'regime' && (
+          <div className="p-5 border-t border-slate-200 dark:border-slate-800/60 flex flex-col gap-5 animate-slide-up">
+
+            {/* Active Regime Switcher */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                {t('active_regime_label')}
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setActiveRegime('old')}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between ${
+                    activeRegime === 'old'
+                      ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-700 dark:text-indigo-300 shadow-sm'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                  }`}
+                >
+                  <span>{t('regime_old')}</span>
+                  {activeRegime === 'old' && <span className="h-2 w-2 rounded-full bg-indigo-500" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveRegime('new_2027')}
+                  className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border transition-all text-left flex items-center justify-between ${
+                    activeRegime === 'new_2027'
+                      ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-500 text-amber-800 dark:text-amber-300 shadow-sm'
+                      : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:border-slate-300'
+                  }`}
+                >
+                  <span>{t('regime_new_2027')}</span>
+                  {activeRegime === 'new_2027' && <span className="h-2 w-2 rounded-full bg-amber-500" />}
+                </button>
+              </div>
+            </div>
+
+            {/* Year (PASS) & Termination Type */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                  {t('reference_year_label')}
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setReferenceYear(2026)}
+                    className={`px-3 py-2.5 rounded-lg text-xs font-bold border transition-all ${
+                      referenceYear === 2026
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {t('year_2026')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReferenceYear(2027)}
+                    className={`px-3 py-2.5 rounded-lg text-xs font-bold border transition-all ${
+                      referenceYear === 2027
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300'
+                    }`}
+                  >
+                    {t('year_2027')}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                  {t('termination_type_label')}
+                </label>
+                <select
+                  value={terminationType}
+                  onChange={(e) => setTerminationType(e.target.value as TerminationType)}
+                  className={inputClass}
+                >
+                  <option value="pdv_pse">{t('term_pdv_pse')}</option>
+                  <option value="licenciement">{t('term_licenciement')}</option>
+                  <option value="rupture_conv_ind">{t('term_rupture_conv_ind')}</option>
+                  <option value="rupture_conv_coll">{t('term_rupture_conv_coll')}</option>
+                  <option value="mandataire">{t('term_mandataire')}</option>
+                </select>
+              </div>
+            </div>
+
+            {/* TMI & Social Contribution Rate */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                  {t('tmi_label')}
+                </label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {[0, 11, 30, 41, 45].map((rate) => (
+                    <button
+                      key={rate}
+                      type="button"
+                      onClick={() => setTmiRate(rate)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold border transition-all ${
+                        tmiRate === rate
+                          ? 'bg-indigo-600 text-white border-indigo-600'
+                          : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300'
+                      }`}
+                    >
+                      {rate}%
+                    </button>
+                  ))}
+                  <input
+                    type="number"
+                    min="0"
+                    max="60"
+                    step="0.5"
+                    value={tmiRate}
+                    onChange={(e) => setTmiRate(Math.max(0, Math.min(60, Number(e.target.value))))}
+                    className="w-20 px-2.5 py-1 text-xs rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 focus:border-indigo-500 focus:outline-none"
+                  />
+                </div>
+                <p className="text-[11px] text-slate-400 dark:text-slate-500">{t('tmi_desc')}</p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                  {t('social_contrib_rate_label')}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="50"
+                  step="0.1"
+                  value={socialContribRate}
+                  onChange={(e) => setSocialContribRate(Math.max(0, Math.min(50, Number(e.target.value))))}
+                  className={inputClass}
+                />
+                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">{t('social_contrib_rate_desc')}</p>
+              </div>
+            </div>
+
+            {/* Optional Direct Gross Severance Amount */}
+            <div>
+              <label className="block text-xs font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-2">
+                {t('manual_gross_label')}
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="500"
+                value={manualIndemnityGross || ''}
+                onChange={(e) => setManualIndemnityGross(Math.max(0, Number(e.target.value)))}
+                placeholder={t('manual_gross_placeholder')}
+                className={inputClass}
+              />
+              {manualIndemnityGross > 0 && (
+                <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1.5">
+                  {t('manual_gross_active', formatCurrency(manualIndemnityGross))}
+                </p>
+              )}
+            </div>
+
+          </div>
+        )}
+      </div>
       
-      {/* 1. SECTION: DONNÉES DE BASE */}
+      {/* 1. SECTION: BASIC DATA */}
       <div className="rounded-2xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/40 backdrop-blur shadow-sm overflow-hidden">
         <button
           onClick={() => toggleSection('base')}
