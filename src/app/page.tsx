@@ -2,12 +2,16 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { AlertTriangle, RotateCcw, Scale } from 'lucide-react';
 import { useLanguage } from '@/context/LanguageContext';
 import {
   runCalculation,
   getFloorBySeniority,
   getMultiplierBySeniority,
+  DEFAULT_SOCIAL_CONTRIB_RATE,
+  LawRegime,
+  ReferenceYear,
+  TerminationType,
 } from '@/lib/calculations';
 import CalculatorForm from './components/CalculatorForm';
 import CalculatorResults from './components/CalculatorResults';
@@ -82,6 +86,14 @@ export default function Home() {
   const [businessCreationBonusEnabled, setBusinessCreationBonusEnabled] = useState<boolean>(() => getInitialValue('businessCreationBonusEnabled', false));
   const [businessCreationBonus, setBusinessCreationBonus] = useState<number>(() => getInitialValue('businessCreationBonus', 20000));
 
+  // Legal Regime & 2027 Reform (PLFSS 2027 art. 6 & PLF 2027 art. 2)
+  const [referenceYear, setReferenceYear] = useState<ReferenceYear>(() => getInitialValue('referenceYear', 2027));
+  const [activeRegime, setActiveRegime] = useState<LawRegime>(() => getInitialValue('activeRegime', 'new_2027'));
+  const [terminationType, setTerminationType] = useState<TerminationType>(() => getInitialValue('terminationType', 'pdv_pse'));
+  const [tmiRate, setTmiRate] = useState<number>(() => getInitialValue('tmiRate', 30));
+  const [socialContribRate, setSocialContribRate] = useState<number>(() => getInitialValue('socialContribRate', DEFAULT_SOCIAL_CONTRIB_RATE));
+  const [manualIndemnityGross, setManualIndemnityGross] = useState<number>(() => getInitialValue('manualIndemnityGross', 0));
+
   // Derived Seniority / Calculations
   const totalYears = useMemo(() => {
     return seniorityYears + seniorityMonths / 12;
@@ -143,6 +155,12 @@ export default function Home() {
         trainingBonus,
         businessCreationBonusEnabled,
         businessCreationBonus,
+        referenceYear,
+        activeRegime,
+        terminationType,
+        tmiRate,
+        socialContribRate,
+        manualIndemnityGross,
       };
       localStorage.setItem('pdv_calculator_inputs', JSON.stringify(data));
     } catch (e) {
@@ -184,6 +202,12 @@ export default function Home() {
     trainingBonus,
     businessCreationBonusEnabled,
     businessCreationBonus,
+    referenceYear,
+    activeRegime,
+    terminationType,
+    tmiRate,
+    socialContribRate,
+    manualIndemnityGross,
   ]);
 
   // Keep leave used clamped under leave months
@@ -193,7 +217,7 @@ export default function Home() {
 
   // Run calculation reactively
   const results = useMemo(() => {
-    if (annualGross <= 0 || seniorityYears < 0 || seniorityMonths < 0) {
+    if ((annualGross <= 0 && manualIndemnityGross <= 0) || seniorityYears < 0 || seniorityMonths < 0) {
       return null;
     }
     
@@ -230,6 +254,12 @@ export default function Home() {
       legalRefMonthlyInput,
       extraRefMonthlyInput,
       locale: language,
+      referenceYear,
+      activeRegime,
+      terminationType,
+      tmiRate,
+      socialContribRate,
+      manualIndemnityGross,
     });
   }, [
     annualGross,
@@ -266,6 +296,12 @@ export default function Home() {
     legalRefMonthlyInput,
     extraRefMonthlyInput,
     language,
+    referenceYear,
+    activeRegime,
+    terminationType,
+    tmiRate,
+    socialContribRate,
+    manualIndemnityGross,
   ]);
 
   // Reset Handler
@@ -303,6 +339,12 @@ export default function Home() {
     setTrainingBonus(10000);
     setBusinessCreationBonusEnabled(false);
     setBusinessCreationBonus(20000);
+    setReferenceYear(2027);
+    setActiveRegime('new_2027');
+    setTerminationType('pdv_pse');
+    setTmiRate(30);
+    setSocialContribRate(DEFAULT_SOCIAL_CONTRIB_RATE);
+    setManualIndemnityGross(0);
   };
 
   // Helper to format currency
@@ -343,6 +385,14 @@ export default function Home() {
         <AlertTriangle className="w-5 h-5 flex-shrink-0 text-amber-500" />
         <div>
           <span className="font-extrabold">{t('indicative_note')}</span> {t('indicative_note_text')}
+        </div>
+      </div>
+
+      {/* 2027 Legislative Reform Warning Banner (49.3) */}
+      <div className="flex gap-3 p-4 rounded-2xl bg-indigo-50/80 dark:bg-indigo-500/5 border border-indigo-200 dark:border-indigo-500/20 text-indigo-950 dark:text-indigo-300 text-xs font-semibold leading-relaxed shadow-sm">
+        <Scale className="w-5 h-5 flex-shrink-0 text-indigo-500" />
+        <div>
+          <span className="font-extrabold">{t('reform_banner_title')}</span> {t('reform_banner_text')}
         </div>
       </div>
 
@@ -422,6 +472,18 @@ export default function Home() {
             setBusinessCreationBonusEnabled={setBusinessCreationBonusEnabled}
             businessCreationBonus={businessCreationBonus}
             setBusinessCreationBonus={setBusinessCreationBonus}
+            referenceYear={referenceYear}
+            setReferenceYear={setReferenceYear}
+            activeRegime={activeRegime}
+            setActiveRegime={setActiveRegime}
+            terminationType={terminationType}
+            setTerminationType={setTerminationType}
+            tmiRate={tmiRate}
+            setTmiRate={setTmiRate}
+            socialContribRate={socialContribRate}
+            setSocialContribRate={setSocialContribRate}
+            manualIndemnityGross={manualIndemnityGross}
+            setManualIndemnityGross={setManualIndemnityGross}
             autoFloor={autoFloor}
             autoMultiplier={autoMultiplier}
             formatCurrency={formatCurrency}
