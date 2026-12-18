@@ -24,6 +24,8 @@
   --color-primary-focus: #2563eb;
   --color-secondary: #8b5cf6;
   --color-secondary-focus: #7c3aed;
+  --font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
   
   /* Animations */
   --animate-fade-in: fadeIn 0.3s ease-in-out;

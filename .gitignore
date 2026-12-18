@@ -8,12 +8,10 @@
 # testing
 /coverage
 
-# next.js
-/.next/
+# build outputs
+/dist/
 /out/
-
-# production
-/build
+/build/
 
 # misc
 .DS_Store
